@@ -41,13 +41,9 @@ application {
     mainClass = 'com.bioterra.game.DesktopLauncher'
 }
 
-task run(type: JavaExec) {
-    group = 'application'
-    description = 'Run the BioTerra game'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'com.bioterra.game.DesktopLauncher'
-    
-    // Forward JVM arguments
+// The 'application' plugin already provides a 'run' task; just configure it
+// instead of declaring a conflicting one.
+tasks.named('run', JavaExec) {
     jvmArgs = [
         '-Djava.awt.headless=false'
     ]

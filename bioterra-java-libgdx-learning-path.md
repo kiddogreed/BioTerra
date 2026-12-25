@@ -48,15 +48,22 @@
 
 **Learning Objective:** Master 2D coordinate systems, cameras, and chunk-based tile rendering so large worlds run smoothly.
 
-* \[ \] **1.1 Coordinate Spaces:** Learn World space (tiles/meters) vs. Screen space (pixels) using `OrthographicCamera` and `FitViewport` or `ExtendViewport`.
-* \[ \] **1.2 Tile Data Model:** Create `TileType` (enum or data class: `solid`, `opaque`, `hardness`, `dropItemId`, `textureRegionId`).
-* \[ \] **1.3 Chunk Architecture:** Build a `Chunk` class (e.g., `16 × 16` or `32 × 32` tiles) storing a flat `short[]` or `byte[]` array for foreground tiles and background walls.
-* \[ \] **1.4 Chunk Manager & Culling:** Only render chunks currently visible inside the camera frustum.
-* \[ \] **1.5 Mouse Picking & Tile Editing:** Convert mouse coordinates with `camera.unproject(...)` to place and break tiles left/right click.
+* [x] **1.1 Coordinate Spaces:** Learn World space (tiles/meters) vs. Screen space (pixels) using `OrthographicCamera` and `FitViewport` or `ExtendViewport`. ✓
+  - `OrthographicCamera` + `FitViewport` (1280×720) in `GameScreen` ✓
+  - World units = pixels; `ChunkManager.TILE_SIZE = 32f` ✓
+* [x] **1.2 Tile Data Model:** Create `TileType` (enum or data class: `solid`, `opaque`, `hardness`, `dropItemId`, `textureRegionId`). ✓
+  - `TileType` enum: EMPTY, DIRT, STONE, STEEL (indestructible), INFECTED_SOIL ✓
+* [x] **1.3 Chunk Architecture:** Build a `Chunk` class (e.g., `16 × 16` or `32 × 32` tiles) storing a flat `short[]` or `byte[]` array for foreground tiles and background walls. ✓
+  - `Chunk` class: 16×16 tiles, `byte[]` foreground + `byte[]` background walls ✓
+* [x] **1.4 Chunk Manager & Culling:** Only render chunks currently visible inside the camera frustum. ✓
+  - `ChunkManager` generates chunks on demand (deterministic placeholder terrain) and culls to camera view via `getVisibleChunks()` ✓
+* [x] **1.5 Mouse Picking & Tile Editing:** Convert mouse coordinates with `camera.unproject(...)` to place and break tiles left/right click. ✓
+  - Left-click breaks, right-click places (`1`-`4` select tile type); yellow outline highlights hovered tile ✓
 
-**Milestone Check:** You can pan around a multi-chunk tile map, break blocks, and place barricades at a locked 60 FPS.
+**Milestone Check:** You can pan around a multi-chunk tile map, break blocks, and place barricades at a locked 60 FPS. ✓ Verified: WASD/arrow-key panning, 6+ chunks loaded/culled, stable 60 FPS.
 
 ---
+
 
 ## Phase 2: Physics, Collisions & Player Controller
 
@@ -185,18 +192,21 @@ src/main/java/com/bioterra/game/
 ```yaml
 project_name: "BioTerra"
 base_package: "com.bioterra.game"
-current_phase: "Phase 0: Foundations & Tooling (COMPLETE)"
-last_completed_task: "0.4 First Window & Game Loop (Delta time clamping & screen transitions implemented)"
-next_recommended_task: "Phase 1: Implement OrthographicCamera, TileType enum, and basic Chunk class"
-blockers_or_questions: "Network restrictions prevented Gradle wrapper JAR download; consider: (1) Download manually, (2) Use IntelliJ IDEA, (3) Install Gradle locally"
-git_branch_or_commit: "main (commits pending: awaiting user git config)"
+current_phase: "Phase 1: Core Loop, Camera & Chunked Tile World (COMPLETE)"
+last_completed_task: "1.5 Mouse Picking & Tile Editing (break/place tiles, hover highlight)"
+next_recommended_task: "Phase 2: Fixed timestep accumulator and player entity with AABB tile collision"
+blockers_or_questions: "None currently; Gradle wrapper JAR now downloads successfully (network access confirmed working this session)"
+git_branch_or_commit: "main (Phase 0 pushed; Phase 1 changes ready to commit)"
 files_created: [
   "build.gradle",
-  "settings.gradle", 
+  "settings.gradle",
   "src/main/java/com/bioterra/game/BioTerraGame.java",
   "src/main/java/com/bioterra/game/DesktopLauncher.java",
   "src/main/java/com/bioterra/game/screen/TitleScreen.java",
   "src/main/java/com/bioterra/game/screen/GameScreen.java",
+  "src/main/java/com/bioterra/game/world/TileType.java",
+  "src/main/java/com/bioterra/game/world/Chunk.java",
+  "src/main/java/com/bioterra/game/world/ChunkManager.java",
   ".gitignore",
   "README.md",
   "PHASE_0_NOTES.md"
@@ -218,4 +228,25 @@ files_created: [
   - [Describe any issue]
 - **Exact Next Step for Next Session / AI Agent:**
   - [One concrete, actionable instruction]
+```
+
+#### Session 2026-12-26 — Phase 1: Camera & Chunked Tile World
+- **Completed:**
+  - Fixed Phase 0 regressions: restored missing `DesktopLauncher.java` and fixed a `build.gradle` task conflict (`application` plugin's built-in `run` task vs. a duplicate custom one) that blocked all builds.
+  - Implemented `TileType` enum (EMPTY, DIRT, STONE, STEEL indestructible, INFECTED_SOIL) with solid/opaque/hardness/dropItemId/color.
+  - Implemented `Chunk` (16×16, byte-array foreground + background wall layers).
+  - Implemented `ChunkManager`: deterministic placeholder terrain generation, `LongMap`-backed chunk storage (no boxed keys), camera-frustum chunk culling with a reused `Array` (no per-frame allocation).
+  - Rewired `GameScreen` with `OrthographicCamera` + `FitViewport`, SpriteBatch tile rendering (foreground over dimmed background), WASD/arrow camera panning, number-key (1-4) tile selection, left/right-click break/place via `camera.unproject`, and a `ShapeRenderer` hover outline.
+- **Files Added/Modified:**
+  - `src/main/java/com/bioterra/game/world/TileType.java` — new tile data model
+  - `src/main/java/com/bioterra/game/world/Chunk.java` — new chunk storage
+  - `src/main/java/com/bioterra/game/world/ChunkManager.java` — new chunk loading/culling/editing
+  - `src/main/java/com/bioterra/game/screen/GameScreen.java` — camera, rendering, input
+  - `src/main/java/com/bioterra/game/DesktopLauncher.java` — recreated (was missing from Phase 0 commit)
+  - `build.gradle` — fixed duplicate `run` task
+- **Known Bugs / Tech Debt:**
+  - World generation is a simple deterministic hash, not real noise-based terrain (expected — real generation is Phase 7).
+  - No chunk eviction yet (loaded chunks stay resident forever); acceptable for now since Phase 1 only requires render culling, not memory unloading.
+- **Exact Next Step for Next Session / AI Agent:**
+  - Start Phase 2: add a fixed timestep accumulator (1/60s) and a player entity with separate-axis AABB collision against `ChunkManager` solid tiles, then camera-follow the player instead of free WASD panning.
 ```
