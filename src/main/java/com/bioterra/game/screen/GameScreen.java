@@ -20,22 +20,24 @@ import com.bioterra.game.core.FixedTimestep;
 import com.bioterra.game.entities.Player;
 import com.bioterra.game.world.Chunk;
 import com.bioterra.game.world.ChunkManager;
+import com.bioterra.game.world.LightingSystem;
+import com.bioterra.game.world.PointLight;
 import com.bioterra.game.world.TileType;
 
 /**
  * Main game screen for BioTerra.
  * Renders the chunked tile world through an {@link OrthographicCamera},
  * runs the player's physics on a fixed timestep, follows the player with
- * a look-ahead camera, and lets the player break/place tiles with the mouse.
+ * a look-ahead camera, composites the {@link LightingSystem}'s darkness
+ * and flashlight cone over the scene, and lets the player break/place
+ * tiles with the mouse.
  */
 public class GameScreen implements Screen {
     private static final Color BACKGROUND_COLOR = new Color(0.10f, 0.12f, 0.15f, 1f);
     private static final Color PLAYER_COLOR = new Color(0.25f, 0.85f, 0.90f, 1f);
-    private static final Color AIM_LINE_COLOR = Color.WHITE;
 
     private static final float CAMERA_LOOK_AHEAD = 48f; // pixels, along the aim direction
     private static final float CAMERA_SMOOTHING = 6f; // higher = snappier camera follow
-    private static final float AIM_LINE_LENGTH = 36f; // pixels
 
     private final BioTerraGame game;
 
@@ -46,6 +48,7 @@ public class GameScreen implements Screen {
     private Texture whitePixel;
     private ChunkManager chunkManager;
     private Player player;
+    private LightingSystem lighting;
     private final FixedTimestep fixedTimestep = new FixedTimestep();
 
     private final Vector3 touchPoint = new Vector3();
@@ -77,7 +80,27 @@ public class GameScreen implements Screen {
         camera.position.set(player.getCenterX(), player.getCenterY(), 0f);
         camera.update();
 
+        lighting = new LightingSystem();
+        lighting.create();
+        lighting.resize(BioTerraGame.GAME_WIDTH, BioTerraGame.GAME_HEIGHT);
+        setupWorldLights();
+
         Gdx.app.log("GameScreen", "Game screen shown");
+    }
+
+    /** Hand-placed lights for the initial test area: a stable safe-room bulb and a flickering failing emergency light. */
+    private void setupWorldLights() {
+        PointLight safeRoomBulb = new PointLight(player.getCenterX(), player.getCenterY() + 40f, 150f,
+                new Color(0.95f, 0.85f, 0.65f, 1f));
+        safeRoomBulb.intensity = 1f;
+        lighting.getLights().add(safeRoomBulb);
+
+        PointLight emergencyLight = new PointLight(player.getCenterX() + 10 * ChunkManager.TILE_SIZE,
+                player.getCenterY() + 20f, 110f, new Color(0.55f, 0.85f, 0.55f, 1f));
+        emergencyLight.intensity = 0.8f;
+        emergencyLight.flickers = true;
+        emergencyLight.flickerSeed = 3.1f;
+        lighting.getLights().add(emergencyLight);
     }
 
     private Texture createWhitePixel() {
@@ -99,10 +122,14 @@ public class GameScreen implements Screen {
         updateCameraFollow(deltaTime);
         camera.update();
 
+        Array<Chunk> visibleChunks = chunkManager.getVisibleChunks(camera);
+
+        lighting.update(deltaTime);
+        lighting.syncEnvironmentLights(visibleChunks);
+        lighting.renderLightPass(camera, chunkManager, player);
+
         Gdx.gl.glClearColor(BACKGROUND_COLOR.r, BACKGROUND_COLOR.g, BACKGROUND_COLOR.b, BACKGROUND_COLOR.a);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-
-        Array<Chunk> visibleChunks = chunkManager.getVisibleChunks(camera);
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
@@ -112,8 +139,9 @@ public class GameScreen implements Screen {
         renderPlayer();
         batch.end();
 
+        lighting.compositeOntoScreen();
+
         renderHoverHighlight();
-        renderAimLine();
 
         Gdx.app.log("GameScreen", "FPS: " + Gdx.graphics.getFramesPerSecond()
                 + ", Delta: " + String.format("%.4f", deltaTime)
@@ -205,19 +233,6 @@ public class GameScreen implements Screen {
         shapeRenderer.end();
     }
 
-    /** Draws a short line from the player's shoulder toward the aim direction (placeholder for the Phase 3 flashlight). */
-    private void renderAimLine() {
-        float shoulderX = player.getCenterX();
-        float shoulderY = player.position.y + Player.HEIGHT * 0.75f;
-        float endX = shoulderX + MathUtils.cos(player.getAimAngle()) * AIM_LINE_LENGTH;
-        float endY = shoulderY + MathUtils.sin(player.getAimAngle()) * AIM_LINE_LENGTH;
-
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
-        shapeRenderer.setColor(AIM_LINE_COLOR);
-        shapeRenderer.line(shoulderX, shoulderY, endX, endY);
-        shapeRenderer.end();
-    }
-
     private void handleInput() {
         updateHoveredTile();
 
@@ -257,6 +272,7 @@ public class GameScreen implements Screen {
     @Override
     public void resize(int width, int height) {
         viewport.update(width, height, true);
+        lighting.resize(width, height);
     }
 
     @Override
@@ -276,5 +292,6 @@ public class GameScreen implements Screen {
         if (batch != null) batch.dispose();
         if (shapeRenderer != null) shapeRenderer.dispose();
         if (whitePixel != null) whitePixel.dispose();
+        if (lighting != null) lighting.dispose();
     }
 }

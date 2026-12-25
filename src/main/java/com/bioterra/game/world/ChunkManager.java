@@ -100,6 +100,11 @@ public class ChunkManager {
         return getTileType(worldTileX, worldTileY).solid;
     }
 
+    /** Used by the lighting system (Phase 3+) to test whether a tile blocks light/sight. */
+    public boolean isOpaque(int worldTileX, int worldTileY) {
+        return getTileType(worldTileX, worldTileY).opaque;
+    }
+
     /** Returns false (no-op) if the tile is indestructible and the edit would clear it. */
     public boolean setTileType(int worldTileX, int worldTileY, TileType type) {
         int localX = worldToLocal(worldTileX);

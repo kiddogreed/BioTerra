@@ -111,18 +111,18 @@
 
 ---
 
-## Phase 3: Atmospheric Lighting & Flashlight (Future)
+## Phase 3: Atmospheric Lighting & Flashlight ✅ COMPLETE
 
-- [ ] FrameBuffer darkness pass (multiplicative blending)
-- [ ] Radial point lights (torches, bulbs, spores)
-- [ ] Flashlight cone mesh/texture
-- [ ] Tile occlusion for flashlight (optional)
-- [ ] Flicker effects for atmosphere
+- [x] FrameBuffer darkness pass (multiplicative blending) — half-res FBO, `GL_DST_COLOR, GL_ZERO` composite
+- [x] Radial point lights (torches, bulbs, spores) — procedural soft-gradient sprite, additive blend; safe-room bulb + per-INFECTED_SOIL-tile spore lights
+- [x] Flashlight cone mesh/texture — triangle fan from shoulder along `player.getAimAngle()`
+- [x] Tile occlusion for flashlight (optional) — 24-ray fan ray-marched against `ChunkManager.isOpaque()`, clips flat at walls
+- [x] Flicker effects for atmosphere — dual-frequency sine flicker w/ per-light phase offset (emergency light + spore lights)
 
 ### Phase 3 Milestone
-- [ ] Unlit rooms are pitch dark
-- [ ] Flashlight beam cuts through darkness
-- [ ] Survival-horror atmosphere established
+- [x] Unlit rooms are pitch dark (verified via Computer Use screenshot of the running window)
+- [x] Flashlight beam cuts through darkness and clips flat against solid ground (occlusion confirmed visually)
+- [x] Survival-horror atmosphere established (warm stable safe-room light vs. flickering emergency/spore lights)
 
 ---
 

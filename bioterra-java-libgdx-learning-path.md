@@ -88,13 +88,18 @@
 
 **Learning Objective:** Create Resident Evil-style dread using 2D lighting passes and line-of-sight masking.
 
-* \[ \] **3.1 FrameBuffer (FBO) Darkness Pass:** Render the scene normally, then render a separate low-res darkness FBO filled with near-black ambient color, and composite it with multiplicative blending.
-* \[ \] **3.2 Radial Point Lights:** Punch soft warm light holes around torches, safe-room bulbs, bioluminescent infected spores, and muzzle flashes.
-* \[ \] **3.3 Flashlight Cone:** Attach a directional cone mesh/texture to the player's aim vector.
-* \[ \] **3.4 Tile Occlusion (Optional Upgrade):** Cast 2D rays (or use a lightweight lightmap flood-fill updated only on *dirty* chunks) so walls block the flashlight beam and create sharp shadows.
-* \[ \] **3.5 Flicker & Tension Effects:** Add subtle sine/noise flicker to failing emergency lights in underground bunkers.
+* [x] **3.1 FrameBuffer (FBO) Darkness Pass:** Render the scene normally, then render a separate low-res darkness FBO filled with near-black ambient color, and composite it with multiplicative blending. ✓
+  - `LightingSystem` renders a half-resolution FBO cleared to near-black ambient, then composites it over the already-drawn scene with `GL_DST_COLOR, GL_ZERO` (multiplicative) ✓
+* [x] **3.2 Radial Point Lights:** Punch soft warm light holes around torches, safe-room bulbs, bioluminescent infected spores, and muzzle flashes. ✓
+  - Procedural soft-radial-gradient sprite drawn additively (`GL_SRC_ALPHA, GL_ONE`); a warm static "safe-room bulb" and a flickering "emergency light" are hand-placed, and every visible `INFECTED_SOIL` tile automatically gets a pooled, flickering bioluminescent-spore light (no per-frame allocation) ✓
+* [x] **3.3 Flashlight Cone:** Attach a directional cone mesh/texture to the player's aim vector. ✓
+  - Triangle-fan cone from the player's shoulder along `player.getAimAngle()`, bright at the origin fading to the rim ✓
+* [x] **3.4 Tile Occlusion (Optional Upgrade):** Cast 2D rays (or use a lightweight lightmap flood-fill updated only on *dirty* chunks) so walls block the flashlight beam and create sharp shadows. ✓
+  - 24-ray fan, each ray-marched in small steps against `ChunkManager.isOpaque()`; the cone's fan vertices snap to the first opaque tile hit, clipping the beam into crisp shadows at walls ✓
+* [x] **3.5 Flicker & Tension Effects:** Add subtle sine/noise flicker to failing emergency lights in underground bunkers. ✓
+  - Dual-frequency sine flicker (per-light phase offset so lights don't pulse in sync) applied to the emergency light and all spore lights; the safe-room bulb stays stable by design ✓
 
-**Milestone Check:** Unlit underground rooms are pitch dark, while your flashlight cuts a crisp beam across walls and hallways.
+**Milestone Check:** Unlit underground rooms are pitch dark, while your flashlight cuts a crisp beam across walls and hallways. ✓ Verified visually via screenshot: fully dark unlit areas, scattered spore glows punching through, and a crisp flashlight wedge that rotates live with the mouse and clips flat against the solid ground surface.
 
 ---
 
@@ -197,11 +202,11 @@ src/main/java/com/bioterra/game/
 ```yaml
 project_name: "BioTerra"
 base_package: "com.bioterra.game"
-current_phase: "Phase 2: Physics, Collisions & Player Controller (COMPLETE)"
-last_completed_task: "2.5 Camera Follow (smoothed lerp with aim-direction look-ahead)"
-next_recommended_task: "Phase 3: FrameBuffer darkness pass and radial point lights, then flashlight cone along the player's aim angle"
+current_phase: "Phase 3: Atmospheric Lighting & Flashlight Occlusion (COMPLETE)"
+last_completed_task: "3.5 Flicker & Tension Effects (dual-frequency sine flicker on emergency/spore lights)"
+next_recommended_task: "Phase 4: ItemDef registry and InventoryGrid, then weapon/ammo state and a minimal survival HUD"
 blockers_or_questions: "None currently"
-git_branch_or_commit: "main (Phase 0 & 1 pushed; Phase 2 changes ready to commit)"
+git_branch_or_commit: "main (Phase 0-2 pushed; Phase 3 changes ready to commit)"
 files_created: [
   "build.gradle",
   "settings.gradle",
@@ -212,6 +217,8 @@ files_created: [
   "src/main/java/com/bioterra/game/world/TileType.java",
   "src/main/java/com/bioterra/game/world/Chunk.java",
   "src/main/java/com/bioterra/game/world/ChunkManager.java",
+  "src/main/java/com/bioterra/game/world/PointLight.java",
+  "src/main/java/com/bioterra/game/world/LightingSystem.java",
   "src/main/java/com/bioterra/game/core/FixedTimestep.java",
   "src/main/java/com/bioterra/game/entities/Player.java",
   ".gitignore",
@@ -274,4 +281,22 @@ files_created: [
   - Movement has no acceleration/friction curve (instant velocity set) — acceptable for Phase 2 scope; revisit if "game feel" work in Phase 5 wants it.
 - **Exact Next Step for Next Session / AI Agent:**
   - Start Phase 3: render the scene normally, then composite an FBO-based darkness pass (near-black ambient, multiplicative blend) over it, add radial point lights, and build a flashlight cone textured/meshed along `player.getAimAngle()` (reuse the existing aim-tracking code in `GameScreen.updatePlayerAim()`).
+
+#### Session 2026-12-26 — Phase 3: Atmospheric Lighting & Flashlight Occlusion
+- **Completed:**
+  - Added `PointLight` (`com.bioterra.game.world`): mutable radial light data (position, radius, color, intensity, optional sine flicker with a per-light phase offset).
+  - Added `LightingSystem`: builds a half-resolution FBO each frame — cleared to a near-black ambient color, then additive-blended (`GL_SRC_ALPHA, GL_ONE`) point-light sprites (procedural soft radial gradient, generated once via `Pixmap`) plus a ray-occluded flashlight triangle fan — and composites the result multiplicatively (`GL_DST_COLOR, GL_ZERO`) over the already-rendered scene. The flashlight ray-marches 24 samples across a 40° cone against `ChunkManager.isOpaque()` so the beam clips flat against solid tiles instead of passing through walls.
+  - Added `ChunkManager.isOpaque(tileX, tileY)` for the occlusion raycasts.
+  - Wired a stable warm "safe-room bulb" and a flickering "failing emergency light" into the test area, plus automatic flickering bioluminescent-spore lights for every visible `INFECTED_SOIL` tile (pooled, reused across frames — no steady-state allocation).
+  - Rewired `GameScreen`: runs `lighting.syncEnvironmentLights()` / `renderLightPass()` before drawing the scene, then `lighting.compositeOntoScreen()` after, with the tile-hover outline drawn last so it stays visible regardless of lighting. Removed the Phase 2 debug aim line now that the real flashlight cone renders it.
+- **Files Added/Modified:**
+  - `src/main/java/com/bioterra/game/world/PointLight.java` — new light data class
+  - `src/main/java/com/bioterra/game/world/LightingSystem.java` — new FBO darkness pass, point lights, flashlight occlusion/rendering, compositing
+  - `src/main/java/com/bioterra/game/world/ChunkManager.java` — added `isOpaque()`
+  - `src/main/java/com/bioterra/game/screen/GameScreen.java` — lighting integration, hand-placed test lights, removed the now-superseded debug aim line
+- **Known Bugs / Tech Debt:**
+  - Lighting verified visually via a Computer Use screenshot of the running window (confirmed correct darkness, point-light glows, and flashlight occlusion/orientation) rather than an automated test — no automated visual regression test exists yet for this system.
+  - The flashlight cone currently only occludes against `isOpaque` tiles, not against other entities (not relevant until Phase 5 adds enemies).
+- **Exact Next Step for Next Session / AI Agent:**
+  - Start Phase 4: define an `ItemDef` registry and `InventoryGrid` (fixed-slot grid with stacking/move/drop), then weapon/ammo state (`clipAmmo`, `reserveAmmo`, `reloadTime`) and a minimal Scene2D HUD (health + ammo + toggleable inventory overlay).
 ```
