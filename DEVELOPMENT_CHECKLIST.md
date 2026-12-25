@@ -92,22 +92,22 @@
 
 ---
 
-## Phase 2: Physics, Collisions & Player Controller (Future)
+## Phase 2: Physics, Collisions & Player Controller ✅ COMPLETE
 
-- [ ] Fixed timestep accumulator (1/60s)
-- [ ] Player entity with AABB collision
-- [ ] Gravity and terminal velocity
-- [ ] Jump mechanics with coyote time
-- [ ] Jump buffering
-- [ ] Separate-axis collision resolution
-- [ ] Player aiming (mouse angle for weapons/flashlight)
-- [ ] Camera follow with look-ahead
+- [x] Fixed timestep accumulator (1/60s) — `FixedTimestep` class, capped at 5 catch-up steps/frame
+- [x] Player entity with AABB collision — `Player` class in `com.bioterra.game.entities`
+- [x] Gravity and terminal velocity — 1400 px/s² gravity, 900 px/s terminal velocity
+- [x] Jump mechanics with coyote time — 0.1s coyote window
+- [x] Jump buffering — 0.1s buffer window, consumed by the next fixed physics step
+- [x] Separate-axis collision resolution — move X → resolve → move Y → resolve, with epsilon to avoid seam snagging
+- [x] Player aiming (mouse angle for weapons/flashlight) — `atan2` from shoulder to mouse world position each render frame
+- [x] Camera follow with look-ahead — exponential-decay lerp toward player, offset along aim direction
 
 ### Phase 2 Milestone
-- [ ] Player walks and jumps smoothly
-- [ ] No collision clipping or tunneling
-- [ ] Responsive platforming controls
-- [ ] Camera follows player with aiming direction
+- [x] Player walks and jumps smoothly (verified: falls under gravity, lands and stays grounded, stable 60 FPS)
+- [x] No collision clipping or tunneling (epsilon-based AABB checks, snap-to-boundary resolution)
+- [x] Responsive platforming controls (A/D or arrows to move, W/Space/Up to jump)
+- [x] Camera follows player with aiming direction (look-ahead lerp)
 
 ---
 

@@ -16,18 +16,26 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.bioterra.game.BioTerraGame;
+import com.bioterra.game.core.FixedTimestep;
+import com.bioterra.game.entities.Player;
 import com.bioterra.game.world.Chunk;
 import com.bioterra.game.world.ChunkManager;
 import com.bioterra.game.world.TileType;
 
 /**
  * Main game screen for BioTerra.
- * Renders the chunked tile world through an {@link OrthographicCamera} and
- * lets the player pan the view and break/place tiles with the mouse.
+ * Renders the chunked tile world through an {@link OrthographicCamera},
+ * runs the player's physics on a fixed timestep, follows the player with
+ * a look-ahead camera, and lets the player break/place tiles with the mouse.
  */
 public class GameScreen implements Screen {
     private static final Color BACKGROUND_COLOR = new Color(0.10f, 0.12f, 0.15f, 1f);
-    private static final float CAMERA_PAN_SPEED = 320f; // pixels per second
+    private static final Color PLAYER_COLOR = new Color(0.25f, 0.85f, 0.90f, 1f);
+    private static final Color AIM_LINE_COLOR = Color.WHITE;
+
+    private static final float CAMERA_LOOK_AHEAD = 48f; // pixels, along the aim direction
+    private static final float CAMERA_SMOOTHING = 6f; // higher = snappier camera follow
+    private static final float AIM_LINE_LENGTH = 36f; // pixels
 
     private final BioTerraGame game;
 
@@ -37,11 +45,16 @@ public class GameScreen implements Screen {
     private ShapeRenderer shapeRenderer;
     private Texture whitePixel;
     private ChunkManager chunkManager;
+    private Player player;
+    private final FixedTimestep fixedTimestep = new FixedTimestep();
 
     private final Vector3 touchPoint = new Vector3();
+    private float mouseWorldX;
+    private float mouseWorldY;
     private int hoveredTileX;
     private int hoveredTileY;
     private TileType selectedPlaceTile = TileType.DIRT;
+    private boolean jumpRequested;
 
     private float deltaTime;
 
@@ -53,14 +66,16 @@ public class GameScreen implements Screen {
     public void show() {
         camera = new OrthographicCamera();
         viewport = new FitViewport(BioTerraGame.GAME_WIDTH, BioTerraGame.GAME_HEIGHT, camera);
-        // Start a few tiles above the surface line (world tile y = 0) so both sky and ground are visible.
-        camera.position.set(0f, 6 * ChunkManager.TILE_SIZE, 0f);
-        camera.update();
 
         batch = new SpriteBatch();
         shapeRenderer = new ShapeRenderer();
         whitePixel = createWhitePixel();
         chunkManager = new ChunkManager();
+
+        // Spawn standing on the surface layer (world tile y = 0 is solid ground).
+        player = new Player(0f, ChunkManager.TILE_SIZE);
+        camera.position.set(player.getCenterX(), player.getCenterY(), 0f);
+        camera.update();
 
         Gdx.app.log("GameScreen", "Game screen shown");
     }
@@ -78,7 +93,10 @@ public class GameScreen implements Screen {
     public void render(float delta) {
         deltaTime = Math.min(delta, 0.05f); // Clamp delta time to avoid physics jumps
 
-        handleInput(deltaTime);
+        handleInput();
+        runPhysicsSteps();
+        updatePlayerAim();
+        updateCameraFollow(deltaTime);
         camera.update();
 
         Gdx.gl.glClearColor(BACKGROUND_COLOR.r, BACKGROUND_COLOR.g, BACKGROUND_COLOR.b, BACKGROUND_COLOR.a);
@@ -91,15 +109,60 @@ public class GameScreen implements Screen {
         for (Chunk chunk : visibleChunks) {
             renderChunk(chunk);
         }
+        renderPlayer();
         batch.end();
 
         renderHoverHighlight();
+        renderAimLine();
 
         Gdx.app.log("GameScreen", "FPS: " + Gdx.graphics.getFramesPerSecond()
                 + ", Delta: " + String.format("%.4f", deltaTime)
                 + ", Chunks: " + visibleChunks.size
+                + ", Grounded: " + player.isGrounded()
                 + ", Hover: (" + hoveredTileX + "," + hoveredTileY + ")"
                 + ", Selected: " + selectedPlaceTile.displayName);
+    }
+
+    /** Runs the player's physics in fixed-size steps, decoupled from the render framerate. */
+    private void runPhysicsSteps() {
+        float moveDirection = readMoveDirection();
+        int steps = fixedTimestep.beginFrame(deltaTime);
+        for (int i = 0; i < steps; i++) {
+            player.update(FixedTimestep.FIXED_DT, chunkManager, moveDirection, jumpRequested);
+            jumpRequested = false; // buffered jump is consumed by the first step it reaches
+        }
+    }
+
+    private float readMoveDirection() {
+        float direction = 0f;
+        if (Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT)) {
+            direction -= 1f;
+        }
+        if (Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT)) {
+            direction += 1f;
+        }
+        return direction;
+    }
+
+    /** Points the player (and, later, the flashlight) toward the mouse cursor. */
+    private void updatePlayerAim() {
+        float shoulderX = player.getCenterX();
+        float shoulderY = player.position.y + Player.HEIGHT * 0.75f;
+        float angle = MathUtils.atan2(mouseWorldY - shoulderY, mouseWorldX - shoulderX);
+        player.setAimAngle(angle);
+        player.setFacingRight(mouseWorldX >= shoulderX);
+    }
+
+    /** Smoothly lerps the camera toward the player, biased slightly toward where they're aiming. */
+    private void updateCameraFollow(float delta) {
+        float lookAheadX = MathUtils.cos(player.getAimAngle()) * CAMERA_LOOK_AHEAD;
+        float lookAheadY = MathUtils.sin(player.getAimAngle()) * CAMERA_LOOK_AHEAD;
+        float targetX = player.getCenterX() + lookAheadX;
+        float targetY = player.getCenterY() + lookAheadY;
+
+        float alpha = MathUtils.clamp(CAMERA_SMOOTHING * delta, 0f, 1f);
+        camera.position.x += (targetX - camera.position.x) * alpha;
+        camera.position.y += (targetY - camera.position.y) * alpha;
     }
 
     private void renderChunk(Chunk chunk) {
@@ -128,6 +191,11 @@ public class GameScreen implements Screen {
         }
     }
 
+    private void renderPlayer() {
+        batch.setColor(PLAYER_COLOR);
+        batch.draw(whitePixel, player.position.x, player.position.y, Player.WIDTH, Player.HEIGHT);
+    }
+
     private void renderHoverHighlight() {
         shapeRenderer.setProjectionMatrix(camera.combined);
         shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
@@ -137,21 +205,26 @@ public class GameScreen implements Screen {
         shapeRenderer.end();
     }
 
-    private void handleInput(float delta) {
+    /** Draws a short line from the player's shoulder toward the aim direction (placeholder for the Phase 3 flashlight). */
+    private void renderAimLine() {
+        float shoulderX = player.getCenterX();
+        float shoulderY = player.position.y + Player.HEIGHT * 0.75f;
+        float endX = shoulderX + MathUtils.cos(player.getAimAngle()) * AIM_LINE_LENGTH;
+        float endY = shoulderY + MathUtils.sin(player.getAimAngle()) * AIM_LINE_LENGTH;
+
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+        shapeRenderer.setColor(AIM_LINE_COLOR);
+        shapeRenderer.line(shoulderX, shoulderY, endX, endY);
+        shapeRenderer.end();
+    }
+
+    private void handleInput() {
         updateHoveredTile();
 
-        float panDistance = CAMERA_PAN_SPEED * delta;
-        if (Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT)) {
-            camera.position.x -= panDistance;
-        }
-        if (Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT)) {
-            camera.position.x += panDistance;
-        }
-        if (Gdx.input.isKeyPressed(Input.Keys.W) || Gdx.input.isKeyPressed(Input.Keys.UP)) {
-            camera.position.y += panDistance;
-        }
-        if (Gdx.input.isKeyPressed(Input.Keys.S) || Gdx.input.isKeyPressed(Input.Keys.DOWN)) {
-            camera.position.y -= panDistance;
+        if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE)
+                || Gdx.input.isKeyJustPressed(Input.Keys.W)
+                || Gdx.input.isKeyJustPressed(Input.Keys.UP)) {
+            jumpRequested = true;
         }
 
         if (Gdx.input.isKeyJustPressed(Input.Keys.NUM_1)) selectedPlaceTile = TileType.DIRT;
@@ -171,12 +244,14 @@ public class GameScreen implements Screen {
         }
     }
 
-    /** Converts the current mouse screen position into world-tile coordinates. */
+    /** Converts the current mouse screen position into world and world-tile coordinates. */
     private void updateHoveredTile() {
         touchPoint.set(Gdx.input.getX(), Gdx.input.getY(), 0f);
         camera.unproject(touchPoint);
-        hoveredTileX = MathUtils.floor(touchPoint.x / ChunkManager.TILE_SIZE);
-        hoveredTileY = MathUtils.floor(touchPoint.y / ChunkManager.TILE_SIZE);
+        mouseWorldX = touchPoint.x;
+        mouseWorldY = touchPoint.y;
+        hoveredTileX = MathUtils.floor(mouseWorldX / ChunkManager.TILE_SIZE);
+        hoveredTileY = MathUtils.floor(mouseWorldY / ChunkManager.TILE_SIZE);
     }
 
     @Override

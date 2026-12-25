@@ -95,6 +95,11 @@ public class ChunkManager {
         return chunk.getForeground(worldToLocal(worldTileX), worldToLocal(worldTileY));
     }
 
+    /** Used by entity collision (Phase 2+) to test a single tile for solidity. */
+    public boolean isSolid(int worldTileX, int worldTileY) {
+        return getTileType(worldTileX, worldTileY).solid;
+    }
+
     /** Returns false (no-op) if the tile is indestructible and the edit would clear it. */
     public boolean setTileType(int worldTileX, int worldTileY, TileType type) {
         int localX = worldToLocal(worldTileX);

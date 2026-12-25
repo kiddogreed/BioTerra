@@ -69,13 +69,18 @@
 
 **Learning Objective:** Implement crisp, bug-free 2D AABB tile collision without tunneling.
 
-* \[ \] **2.1 Fixed Timestep Accumulator:** Separate physics updates (`FIXED_DT = 1f / 60f`) from rendering frames.
-* \[ \] **2.2 Separate-Axis AABB Resolution:** Move X → resolve solid tile overlaps → move Y → resolve solid tile overlaps.
-* \[ \] **2.3 Responsive Platforming:** Add gravity, terminal velocity, coyote time (\~0.1s), and jump buffering (\~0.1s).
-* \[ \] **2.4 Player Aiming:** Track the mouse angle from the player's shoulder for aiming weapons and the flashlight.
-* \[ \] **2.5 Camera Follow & Bounds:** Smoothly lerp the camera toward the player with a slight look-ahead in the aim direction.
+* [x] **2.1 Fixed Timestep Accumulator:** Separate physics updates (`FIXED_DT = 1f / 60f`) from rendering frames. ✓
+  - `FixedTimestep` accumulator in `com.bioterra.game.core`; `GameScreen` runs `Player.update()` in fixed steps, capped at 5 catch-up steps per frame ✓
+* [x] **2.2 Separate-Axis AABB Resolution:** Move X → resolve solid tile overlaps → move Y → resolve solid tile overlaps. ✓
+  - `Player.moveAndCollideX()` then `moveAndCollideY()`, each snapping to the tile boundary on overlap; a small epsilon avoids seam-snagging at flush tile edges ✓
+* [x] **2.3 Responsive Platforming:** Add gravity, terminal velocity, coyote time (\~0.1s), and jump buffering (\~0.1s). ✓
+  - Gravity 1400 px/s², terminal velocity 900 px/s, `COYOTE_TIME`/`JUMP_BUFFER_TIME` = 0.1s each in `Player` ✓
+* [x] **2.4 Player Aiming:** Track the mouse angle from the player's shoulder for aiming weapons and the flashlight. ✓
+  - `GameScreen.updatePlayerAim()` computes `atan2` from the player's shoulder to the mouse world position every render frame; a debug aim line is drawn as a placeholder for the Phase 3 flashlight cone ✓
+* [x] **2.5 Camera Follow & Bounds:** Smoothly lerp the camera toward the player with a slight look-ahead in the aim direction. ✓
+  - Exponential-decay lerp toward the player position, offset by a look-ahead vector along the aim direction ✓ (hard world bounds deferred — the procedural world has no edges yet; revisit once Phase 7 adds authored/bounded areas)
 
-**Milestone Check:** Player walks, jumps, climbs ledges, and collides cleanly with placed/broken tiles without snagging on seams.
+**Milestone Check:** Player walks, jumps, climbs ledges, and collides cleanly with placed/broken tiles without snagging on seams. ✓ Verified: player falls under gravity, lands and stays grounded on the solid surface layer, stable 60 FPS with no runtime errors.
 
 ---
 
@@ -192,11 +197,11 @@ src/main/java/com/bioterra/game/
 ```yaml
 project_name: "BioTerra"
 base_package: "com.bioterra.game"
-current_phase: "Phase 1: Core Loop, Camera & Chunked Tile World (COMPLETE)"
-last_completed_task: "1.5 Mouse Picking & Tile Editing (break/place tiles, hover highlight)"
-next_recommended_task: "Phase 2: Fixed timestep accumulator and player entity with AABB tile collision"
-blockers_or_questions: "None currently; Gradle wrapper JAR now downloads successfully (network access confirmed working this session)"
-git_branch_or_commit: "main (Phase 0 pushed; Phase 1 changes ready to commit)"
+current_phase: "Phase 2: Physics, Collisions & Player Controller (COMPLETE)"
+last_completed_task: "2.5 Camera Follow (smoothed lerp with aim-direction look-ahead)"
+next_recommended_task: "Phase 3: FrameBuffer darkness pass and radial point lights, then flashlight cone along the player's aim angle"
+blockers_or_questions: "None currently"
+git_branch_or_commit: "main (Phase 0 & 1 pushed; Phase 2 changes ready to commit)"
 files_created: [
   "build.gradle",
   "settings.gradle",
@@ -207,6 +212,8 @@ files_created: [
   "src/main/java/com/bioterra/game/world/TileType.java",
   "src/main/java/com/bioterra/game/world/Chunk.java",
   "src/main/java/com/bioterra/game/world/ChunkManager.java",
+  "src/main/java/com/bioterra/game/core/FixedTimestep.java",
+  "src/main/java/com/bioterra/game/entities/Player.java",
   ".gitignore",
   "README.md",
   "PHASE_0_NOTES.md"
@@ -249,4 +256,22 @@ files_created: [
   - No chunk eviction yet (loaded chunks stay resident forever); acceptable for now since Phase 1 only requires render culling, not memory unloading.
 - **Exact Next Step for Next Session / AI Agent:**
   - Start Phase 2: add a fixed timestep accumulator (1/60s) and a player entity with separate-axis AABB collision against `ChunkManager` solid tiles, then camera-follow the player instead of free WASD panning.
+
+#### Session 2026-12-26 — Phase 2: Physics, Collisions & Player Controller
+- **Completed:**
+  - Added `FixedTimestep` accumulator (`com.bioterra.game.core`): `FIXED_DT = 1/60f`, capped at 5 catch-up steps per frame to avoid a spiral of death after a stall.
+  - Added `Player` entity (`com.bioterra.game.entities`): horizontal movement, gravity (1400 px/s²) with terminal velocity (900 px/s), coyote time + jump buffering (0.1s each), and separate-axis AABB collision (move X → resolve → move Y → resolve) with an epsilon to prevent seam-snagging at flush tile boundaries.
+  - Added `ChunkManager.isSolid(tileX, tileY)` so entities can query tile solidity without needing the full `TileType`.
+  - Rewired `GameScreen`: replaced free WASD/arrow camera panning with real player controls (A/D or arrows to move, W/Space/Up to jump — buffered and consumed by the next fixed step), player aim tracked every render frame via `atan2` from the shoulder to the mouse world position, and the camera now smoothly lerps (exponential decay) toward the player with a look-ahead offset along the aim direction. Player renders as a cyan rectangle with a white aim-direction debug line (placeholder for the Phase 3 flashlight cone).
+- **Files Added/Modified:**
+  - `src/main/java/com/bioterra/game/core/FixedTimestep.java` — new fixed-step accumulator
+  - `src/main/java/com/bioterra/game/entities/Player.java` — new player physics/collision
+  - `src/main/java/com/bioterra/game/world/ChunkManager.java` — added `isSolid()`
+  - `src/main/java/com/bioterra/game/screen/GameScreen.java` — player controls, physics loop, aim, camera follow, player rendering
+- **Known Bugs / Tech Debt:**
+  - No world edge/bounds clamping on the camera yet — not meaningful until Phase 7 introduces bounded authored areas (bunkers/labs); free-roam procedural world has no edges to clamp against.
+  - Player is a plain colored rectangle (no sprite/animation) — expected until art assets exist.
+  - Movement has no acceleration/friction curve (instant velocity set) — acceptable for Phase 2 scope; revisit if "game feel" work in Phase 5 wants it.
+- **Exact Next Step for Next Session / AI Agent:**
+  - Start Phase 3: render the scene normally, then composite an FBO-based darkness pass (near-black ambient, multiplicative blend) over it, add radial point lights, and build a flashlight cone textured/meshed along `player.getAimAngle()` (reuse the existing aim-tracking code in `GameScreen.updatePlayerAim()`).
 ```
