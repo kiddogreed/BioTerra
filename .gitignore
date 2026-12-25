@@ -1,0 +1,34 @@
+# Gradle
+.gradle/
+build/
+gradle-app.setting
+!gradle-wrapper.jar
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.iml
+*.iws
+*.ipr
+*.class
+*.classpath
+*.project
+.settings/
+bin/
+out/
+
+# OS
+.DS_Store
+Thumbs.db
+*.log
+
+# libGDX
+*.png
+*.jpg
+!assets/**
+
+# Project specific
+local.properties

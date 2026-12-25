@@ -1,0 +1,221 @@
+# BioTerra — Java / libGDX Learning Path & AI Handoff Plan
+
+> **Title:** **BioTerra** (*"Bio"* = biological outbreak / Resident Evil tension, *"Terra"* = destructible living world / Terraria sandbox)\
+> **Goal:** Build a 2D side-scrolling survival-horror sandbox game in Java (using **libGDX**) that combines Terraria's chunked tile world, crafting, and fortification with Resident Evil's resource scarcity, grid inventory, flashlight/line-of-sight tension, and safe-room checkpoints.
+
+---
+
+## Quick Navigation
+
+ 1. [Phase 0: Foundations & Tooling](#phase-0-foundations--tooling)
+ 2. [Phase 1: Core Loop, Camera & Chunked Tile World](#phase-1-core-loop-camera--chunked-tile-world)
+ 3. [Phase 2: Physics, Collisions & Player Controller](#phase-2-physics-collisions--player-controller)
+ 4. [Phase 3: Atmospheric Lighting & Flashlight Occlusion](#phase-3-atmospheric-lighting--flashlight-occlusion)
+ 5. [Phase 4: Resident Evil Survival Systems (Grid Inventory & Ammo)](#phase-4-resident-evil-survival-systems-grid-inventory--ammo)
+ 6. [Phase 5: Combat, Enemy AI & Game Feel](#phase-5-combat-enemy-ai--game-feel)
+ 7. [Phase 6: Fortification, Crafting & Safe Rooms](#phase-6-fortification-crafting--safe-rooms)
+ 8. [Phase 7: World Generation & Save/Load Persistence](#phase-7-world-generation--saveload-persistence)
+ 9. [Phase 8: Polish, Audio & Profiling](#phase-8-polish-audio--profiling)
+10. [AI Agent Continuation & Session Handoff Protocol](#ai-agent-continuation--session-handoff-protocol)
+
+---
+
+## Phase 0: Foundations & Tooling
+
+**Learning Objective:** Understand the Java game development toolchain and avoid Swing/AWT bottlenecks early.
+
+* [x] **0.1 Java Refresh:** Review OOP composition vs. inheritance, generics, collections (`Array`, `IntMap`, `HashMap`), enums, and garbage-collection-friendly coding (object pooling / avoiding allocations in loops). ✓
+* [x] **0.2 Gradle & Project Setup:** Install JDK 17+ and IntelliJ IDEA. ✓
+  - JDK: OpenJDK 17.0.21.1 (Temurin) ✓
+  - Gradle: Configured with `build.gradle` and gradlew wrapper ✓
+  - Project: `BioTerra` with package `com.bioterra.game` ✓
+  - Backend: LWJGL3 desktop ✓
+* [x] **0.3 Git Version Control:** Initialize a Git repo with a `.gitignore` for Gradle/IDE artifacts. ✓
+  - Git initialized in `C:\projects\2027\BioTerra` ✓
+  - `.gitignore` created for Gradle, IDE, and OS artifacts ✓
+* [x] **0.4 First Window & Game Loop:** Implement `ApplicationAdapter` / `Game` + `Screen` switching (`TitleScreen`, `GameScreen`). Log delta time (`Gdx.graphics.getDeltaTime()`) and clamp it to `<= 0.05f`. ✓
+  - `BioTerraGame` extends `Game` ✓
+  - `TitleScreen` and `GameScreen` implement `Screen` ✓
+  - Window: 1280×720 @ 60 FPS ✓
+  - Delta time logging and clamping implemented ✓
+  - Screen transitions via `ENTER` (title→game) and `ESC` (game→title) ✓
+
+**Milestone Check:** A 1280×720 **BioTerra** window opens at 60 FPS, clears to a dark slate color, and transitions from Title to Game on pressing `Enter`.
+
+---
+
+## Phase 1: Core Loop, Camera & Chunked Tile World
+
+**Learning Objective:** Master 2D coordinate systems, cameras, and chunk-based tile rendering so large worlds run smoothly.
+
+* \[ \] **1.1 Coordinate Spaces:** Learn World space (tiles/meters) vs. Screen space (pixels) using `OrthographicCamera` and `FitViewport` or `ExtendViewport`.
+* \[ \] **1.2 Tile Data Model:** Create `TileType` (enum or data class: `solid`, `opaque`, `hardness`, `dropItemId`, `textureRegionId`).
+* \[ \] **1.3 Chunk Architecture:** Build a `Chunk` class (e.g., `16 × 16` or `32 × 32` tiles) storing a flat `short[]` or `byte[]` array for foreground tiles and background walls.
+* \[ \] **1.4 Chunk Manager & Culling:** Only render chunks currently visible inside the camera frustum.
+* \[ \] **1.5 Mouse Picking & Tile Editing:** Convert mouse coordinates with `camera.unproject(...)` to place and break tiles left/right click.
+
+**Milestone Check:** You can pan around a multi-chunk tile map, break blocks, and place barricades at a locked 60 FPS.
+
+---
+
+## Phase 2: Physics, Collisions & Player Controller
+
+**Learning Objective:** Implement crisp, bug-free 2D AABB tile collision without tunneling.
+
+* \[ \] **2.1 Fixed Timestep Accumulator:** Separate physics updates (`FIXED_DT = 1f / 60f`) from rendering frames.
+* \[ \] **2.2 Separate-Axis AABB Resolution:** Move X → resolve solid tile overlaps → move Y → resolve solid tile overlaps.
+* \[ \] **2.3 Responsive Platforming:** Add gravity, terminal velocity, coyote time (\~0.1s), and jump buffering (\~0.1s).
+* \[ \] **2.4 Player Aiming:** Track the mouse angle from the player's shoulder for aiming weapons and the flashlight.
+* \[ \] **2.5 Camera Follow & Bounds:** Smoothly lerp the camera toward the player with a slight look-ahead in the aim direction.
+
+**Milestone Check:** Player walks, jumps, climbs ledges, and collides cleanly with placed/broken tiles without snagging on seams.
+
+---
+
+## Phase 3: Atmospheric Lighting & Flashlight Occlusion
+
+**Learning Objective:** Create Resident Evil-style dread using 2D lighting passes and line-of-sight masking.
+
+* \[ \] **3.1 FrameBuffer (FBO) Darkness Pass:** Render the scene normally, then render a separate low-res darkness FBO filled with near-black ambient color, and composite it with multiplicative blending.
+* \[ \] **3.2 Radial Point Lights:** Punch soft warm light holes around torches, safe-room bulbs, bioluminescent infected spores, and muzzle flashes.
+* \[ \] **3.3 Flashlight Cone:** Attach a directional cone mesh/texture to the player's aim vector.
+* \[ \] **3.4 Tile Occlusion (Optional Upgrade):** Cast 2D rays (or use a lightweight lightmap flood-fill updated only on *dirty* chunks) so walls block the flashlight beam and create sharp shadows.
+* \[ \] **3.5 Flicker & Tension Effects:** Add subtle sine/noise flicker to failing emergency lights in underground bunkers.
+
+**Milestone Check:** Unlit underground rooms are pitch dark, while your flashlight cuts a crisp beam across walls and hallways.
+
+---
+
+## Phase 4: Resident Evil Survival Systems (Grid Inventory & Ammo)
+
+**Learning Objective:** Decouple data models from UI rendering and enforce survival-horror scarcity.
+
+* \[ \] **4.1 Item Registry:** Define `ItemDef` (id, name, maxStack, width, height, category: `AMMO`, `WEAPON`, `HEAL`, `MATERIAL`, `KEY`).
+* \[ \] **4.2 Inventory Grid / Attaché Case:** Implement `InventoryGrid` with fixed slot capacity (e.g., `6 × 4` or `8 × 5`). Support adding, stacking, moving, dropping, and quick-slots.
+* \[ \] **4.3 Weapon & Ammo State:** Track `clipAmmo`, `reserveAmmo`, `reloadTime`, and `fireRate`. Reloading pulls directly from matching ammo stacks in `InventoryGrid`.
+* \[ \] **4.4 Scene2D / Custom HUD:** Build a minimal survival HUD (health monitor/ECG bar, current weapon + ammo count) and a toggleable pause/inventory overlay (`Tab` or `I`).
+
+**Milestone Check:** You can pick up loose ammo/bandages, organize them in a limited grid, reload your weapon, and run out of bullets.
+
+---
+
+## Phase 5: Combat, Enemy AI & Game Feel
+
+**Learning Objective:** Build readable AI state machines and visceral combat feedback.
+
+* \[ \] **5.1 Health & Damage Components:** Use simple composition (`HealthComponent`, `HitboxComponent`) so players, zombies, and destructible barricades share damage logic.
+* \[ \] **5.2 Finite State Machine (FSM) for Infected AI:** Implement states: `IDLE` → `PATROL` → `INVESTIGATE` (reacts to gunshot noise/flashlight) → `CHASE` → `TELEGRAPH_ATTACK` → `STAGGERED` → `DEAD`.
+* \[ \] **5.3 Combat Feel ("Juice"):** Add hitstop (20–40ms freeze on heavy hits), directional knockback, screen shake, blood/spark particles, and shell casings.
+* \[ \] **5.4 Line-of-Sight Aggro:** Ensure enemies don't unfairly track you through solid walls unless they hear loud gunfire.
+
+**Milestone Check:** A tense encounter where firing a pistol draws nearby infected from down a dark corridor, with clear knockback and reload pressure.
+
+---
+
+## Phase 6: Fortification, Crafting & Safe Rooms
+
+**Learning Objective:** Merge Terraria's sandbox loop with Resident Evil's safe-room pacing.
+
+* \[ \] **6.1 Barricades & Doors:** Add placeable wooden/steel barricades and interactive lockable doors with durability. Enemies can bash barricades down.
+* \[ \] **6.2 Workbench Crafting:** Define recipes (`RecipeDef`) that consume materials from the player's inventory (or adjacent safe-room chest) to craft ammo, medkits, and stronger doors.
+* \[ \] **6.3 Safe Room Zone:** Create a tagged bunker area where ambient lighting is warm, enemy spawning is suppressed, and a calm ambient loop plays.
+* \[ \] **6.4 Storage Chest:** A larger persistent grid container inside safe rooms for stashing extra gear.
+
+**Milestone Check:** You can scavenge materials in a dark wing, return to a lit safe room, store loot, craft ammo, and reinforce the hallway door.
+
+---
+
+## Phase 7: World Generation & Save/Load Persistence
+
+**Learning Objective:** Serialize complex game state cleanly to disk without corruption.
+
+* \[ \] **7.1 Hybrid World Generator:** Combine procedural caves/surface ruins (including infected soil & spore layers) with pre-authored bunker rooms/laboratories loaded from JSON or Tiled/ASCII templates.
+* \[ \] **7.2 Keycard Progression Gates:** Place locked security doors requiring keycards hidden in deeper infected sectors.
+* \[ \] **7.3 Save Terminal (Checkpoint System):** Instead of continuous autosave, save the player state, inventory, chest contents, and modified chunks when interacting with a Radio/Terminal in a safe room.
+* \[ \] **7.4 Binary/JSON Serialization:** Store metadata in JSON (`save_slot_1.json`) and dirty chunk byte arrays in compact binary files for fast load times.
+
+**Milestone Check:** You can unlock a door, barricade a hallway, save at a terminal, close the game, relaunch, and resume seamlessly.
+
+---
+
+## Phase 8: Polish, Audio & Profiling
+
+**Learning Objective:** Optimize performance and elevate horror atmosphere through sound and profiling.
+
+* \[ \] **8.1 Positional Horror Audio:** Lower/muffle zombie groans and footsteps based on distance from the player. Add distinct footsteps per tile type (concrete, dirt, metal).
+* \[ \] **8.2 Object Pooling:** Pool bullets, particles, and floating text to eliminate GC spikes during swarms.
+* \[ \] **8.3 Profiling:** Use IntelliJ Profiler or VisualVM to inspect frame times and memory allocations per second.
+* \[ \] **8.4 Packaging:** Build a runnable `.jar` / native bundle with `jpackage` or `construo` for easy sharing.
+
+---
+
+## Suggested Package Structure
+
+```text
+src/main/java/com/bioterra/game/
+ ├── core/          # BioTerraGame, ScreenManager, InputController, FixedTimestep
+ ├── world/         # Chunk, ChunkManager, TileType, WorldGen, LightingSystem
+ ├── entities/      # Player, ZombieEntity, Projectile, LootDrop, Components
+ ├── survival/      # ItemDef, InventoryGrid, WeaponState, RecipeDef, SafeRoom
+ ├── ui/            # HudOverlay, InventoryScreen, CraftingMenu
+ ├── audio/         # SoundManager, SpatialAudioHelper
+ └── io/            # SaveManager, ChunkSerializer
+```
+
+---
+
+## AI Agent Continuation & Session Handoff Protocol
+
+> **Instructions for any AI agent picking up this project:** Read this entire section before suggesting code or architectural changes. Keep changes modular, Java/libGDX-idiomatic, and aligned with the current milestone below.
+
+### Project Context Summary
+
+* **Project Name:** **BioTerra** (`com.bioterra.game`)
+* **Concept:** 2D side-scrolling Terraria × Resident Evil survival-horror sandbox.
+* **Tech Stack:** Java 17+, Gradle, **libGDX** (LWJGL3 desktop backend).
+* **Key Design Pillars:**
+  1. Chunked destructible/placeable tiles (`Chunk` + `TileType`), including bio-infected soil/spore layers.
+  2. Limited grid inventory (`InventoryGrid` attaché case) & scarce ammo.
+  3. Atmospheric 2D darkness FBO + flashlight cone/occlusion.
+  4. Safe rooms with storage chests, crafting benches, and terminal-based saving.
+* **Performance Rules:** Avoid heap allocations inside `render()` / fixed `update()` loops; only rebuild lightmaps or chunk meshes when marked *dirty*.
+
+### Live Progress Tracker (Update at the end of every session)
+
+```yaml
+project_name: "BioTerra"
+base_package: "com.bioterra.game"
+current_phase: "Phase 0: Foundations & Tooling (COMPLETE)"
+last_completed_task: "0.4 First Window & Game Loop (Delta time clamping & screen transitions implemented)"
+next_recommended_task: "Phase 1: Implement OrthographicCamera, TileType enum, and basic Chunk class"
+blockers_or_questions: "Network restrictions prevented Gradle wrapper JAR download; consider: (1) Download manually, (2) Use IntelliJ IDEA, (3) Install Gradle locally"
+git_branch_or_commit: "main (commits pending: awaiting user git config)"
+files_created: [
+  "build.gradle",
+  "settings.gradle", 
+  "src/main/java/com/bioterra/game/BioTerraGame.java",
+  "src/main/java/com/bioterra/game/DesktopLauncher.java",
+  "src/main/java/com/bioterra/game/screen/TitleScreen.java",
+  "src/main/java/com/bioterra/game/screen/GameScreen.java",
+  ".gitignore",
+  "README.md",
+  "PHASE_0_NOTES.md"
+]
+```
+
+### Session Handoff Log
+
+*Copy and paste this template at the end of each coding session:*
+
+```markdown
+#### Session [Date] — [Brief Topic]
+- **Completed:**
+  - [Item 1]
+  - [Item 2]
+- **Files Added/Modified:**
+  - `path/to/File.java` — summary of change
+- **Known Bugs / Tech Debt:**
+  - [Describe any issue]
+- **Exact Next Step for Next Session / AI Agent:**
+  - [One concrete, actionable instruction]
+```

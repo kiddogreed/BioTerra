@@ -1,0 +1,54 @@
+plugins {
+    id 'java'
+    id 'application'
+}
+
+group = 'com.bioterra'
+version = '0.1-SNAPSHOT'
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    gdxVersion = '1.12.1'
+    javaVersion = '17'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+dependencies {
+    // libGDX core
+    implementation "com.badlogicgames.gdx:gdx:${gdxVersion}"
+    
+    // libGDX desktop (LWJGL3)
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:${gdxVersion}"
+    implementation "com.badlogicgames.gdx:gdx-platform:${gdxVersion}:natives-desktop"
+    
+    // Test dependencies
+    testImplementation platform('org.junit:junit-bom:5.9.3')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
+
+application {
+    mainClass = 'com.bioterra.game.DesktopLauncher'
+}
+
+task run(type: JavaExec) {
+    group = 'application'
+    description = 'Run the BioTerra game'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.bioterra.game.DesktopLauncher'
+    
+    // Forward JVM arguments
+    jvmArgs = [
+        '-Djava.awt.headless=false'
+    ]
+}
